@@ -60,6 +60,9 @@ public final class DefinitionQaActivity extends Activity {
             }
         });
     }
+    @Override public void onBackPressed(){
+        if(!AutomaticDictionary.dismissActive(this))super.onBackPressed();
+    }
     @Override public void startActivity(Intent intent){
         if(intent.getAction()!=null&&intent.getAction().equals(Intent.ACTION_VIEW)
                 &&intent.getData()!=null){

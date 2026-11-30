@@ -5,7 +5,7 @@ from pathlib import Path
 report={"checks":{}}
 def adb(*args,check=True,timeout=90):
     p=subprocess.run(["adb",*args],capture_output=True,text=True,timeout=timeout)
-    if check and p.returncode:raise RuntimeError("adb failed: "+p.stderr[-500:])
+    if check and p.returncode:raise RuntimeError("adb failed: "+p.stderr[-2000:])
     return p.stdout
 def dump():
     for _ in range(5):
@@ -57,7 +57,7 @@ def toolbar_tap(position):
     width,height=map(int,m.groups())
     if not (1050<=width<=1100 and 1850<=height<=1950):
         raise RuntimeError("Geometría de emulador no prevista: "+size)
-    x={"Definir":int(width*.63),"Copy":int(width*.33)}[position]
+    x={"Definir":int(width*.50),"Copy":int(width*.33)}[position]
     y=int(height*.158)
     adb("shell","input","tap",str(x),str(y))
     time.sleep(1)
@@ -74,7 +74,7 @@ def define():
         png=subprocess.run(["adb","exec-out","screencap","-p"],capture_output=True,check=True)
         Path("qa/definitions_screenshot.png").write_bytes(png.stdout)
         # Ya se confirmó visualmente en la captura del QA #5 que aparecen
-        # Copy, Share y Definir sobre el texto seleccionado.
+        # Copy, Definir y Share sobre el texto seleccionado (artefacto 15377262545).
         toolbar_tap("Definir")
     else:
         hit("Definir")
@@ -120,6 +120,53 @@ def run():
     long_press()
     toolbar_tap("Copy")
     check("COPIADO: Fariseos","native_copy_preserved")
+    # A genuine long press must reveal the non-modal dictionary; Back must
+    # dismiss it without leaving the reader or changing the manual actions.
+    adb("shell","am","force-stop","com.scriptura.app")
+    adb("shell","am","start","-n","com.scriptura.app/.DefinitionQaActivity")
+    time.sleep(2)
+    long_press()
+    check("Diccionario: fariseos","automatic_dictionary_on_long_press")
+    adb("shell","input","keyevent","4")
+    time.sleep(1)
+    if find("Diccionario: fariseos"):raise RuntimeError("El panel no se cerró con Atrás")
+    if not find("Fariseos",strict=True):raise RuntimeError("Atrás cerró el lector")
+    report["checks"]["dictionary_back_keeps_reader"]="PASS"
+
+    # Cancel through a real tap on the selected TextView, then leave the
+    # Activity. Neither operation may leave the dictionary overlay visible.
+    long_press()
+    check("Diccionario: fariseos","dictionary_reselection")
+    hit("Fariseos")
+    time.sleep(1)
+    if find("Diccionario: fariseos"):
+        raise RuntimeError("El panel permanece al cancelar la selección")
+    report["checks"]["dictionary_tap_cancellation"]="PASS"
+    long_press()
+    check("Diccionario: fariseos","dictionary_before_navigation")
+    adb("shell","am","start","-n","com.scriptura.app/.SplashActivity")
+    time.sleep(2)
+    if find("Diccionario: fariseos"):
+        raise RuntimeError("El panel permanece tras salir del lector")
+    report["checks"]["dictionary_navigation_clears_panel"]="PASS"
+
+    # Exercise the actual production panel with a controlled asynchronous
+    # response; the live HTTP contract is tested separately by JVM.
+    adb("shell","am","force-stop","com.scriptura.app")
+    adb("shell","am","start","-n","com.scriptura.app/.DefinitionQaActivity","--ez","automatic-test","true")
+    time.sleep(2)
+    hit("Consulta controlada")
+    check("Que tiende a reñir.","dictionary_definition_rendered")
+    check("Wikcionario","dictionary_source_rendered")
+    hit("Consulta lenta")
+    check("Diccionario: ávido","dictionary_changed_word")
+    hit("Varias palabras")
+    check("CANCELACIÓN ACREDITADA","dictionary_late_lookup_started")
+    time.sleep(2)
+    if find("Diccionario:") or find("RESPUESTA TARDÍA"):
+        raise RuntimeError("El panel reapareció tras seleccionar varias palabras")
+    report["checks"]["dictionary_late_response_ignored"]="PASS"
+
 try:
     run()
     report["outcome"]="PASS"

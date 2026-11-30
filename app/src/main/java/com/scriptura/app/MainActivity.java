@@ -299,6 +299,7 @@ public final class MainActivity extends Activity {
         }
     }
     @Override protected void onPause(){
+        AutomaticDictionary.dismissActive(this);
         flushReadingProgress();
         flushLibraryReadingProgress();
         super.onPause();
@@ -378,6 +379,7 @@ public final class MainActivity extends Activity {
     }
 
     private void render(){
+        AutomaticDictionary.dismissActive(this);
         flushReadingProgress();
         if(!libraryJumpPending)flushLibraryReadingProgress();
         boolean explicitLibraryJump=page==14&&libraryJumpPending;
@@ -4127,6 +4129,7 @@ public final class MainActivity extends Activity {
      * formulario, el lector regresa a su origen y el atlas despliega sus niveles.
      */
     @Override public void onBackPressed(){
+        if(AutomaticDictionary.dismissActive(this))return;
         if(page==14)flushLibraryReadingProgress();
         if(page==1&&!searchResultsQuery.isEmpty()){
             searchResultsQuery="";

@@ -72,7 +72,7 @@ public final class DefinitionQaActivity extends Activity {
         AutomaticDictionary dictionary=new AutomaticDictionary(this,word->{
             if(word.equals("ávido")){
                 started.set(true);
-                long until=android.os.SystemClock.elapsedRealtime()+8000;
+                long until=android.os.SystemClock.elapsedRealtime()+30000;
                 while(android.os.SystemClock.elapsedRealtime()<until){
                     try{if(release.await(100,java.util.concurrent.TimeUnit.MILLISECONDS))break;}
                     catch(InterruptedException ignored){}

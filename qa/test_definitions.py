@@ -120,6 +120,36 @@ def run():
     long_press()
     toolbar_tap("Copy")
     check("COPIADO: Fariseos","native_copy_preserved")
+    # A genuine long press must reveal the non-modal dictionary; Back must
+    # dismiss it without leaving the reader or changing the manual actions.
+    adb("shell","am","force-stop","com.scriptura.app")
+    adb("shell","am","start","-n","com.scriptura.app/.DefinitionQaActivity")
+    time.sleep(2)
+    long_press()
+    check("Diccionario: fariseos","automatic_dictionary_on_long_press")
+    adb("shell","input","keyevent","4")
+    time.sleep(1)
+    if find("Diccionario: fariseos"):raise RuntimeError("El panel no se cerró con Atrás")
+    if not find("Fariseos",strict=True):raise RuntimeError("Atrás cerró el lector")
+    report["checks"]["dictionary_back_keeps_reader"]="PASS"
+
+    # Exercise the actual production panel with a controlled asynchronous
+    # response; the live HTTP contract is tested separately by JVM.
+    adb("shell","am","force-stop","com.scriptura.app")
+    adb("shell","am","start","-n","com.scriptura.app/.DefinitionQaActivity","--ez","automatic-test","true")
+    time.sleep(2)
+    hit("Consulta controlada")
+    check("Que tiende a reñir.","dictionary_definition_rendered")
+    check("Wikcionario","dictionary_source_rendered")
+    hit("Consulta lenta")
+    check("Diccionario: ávido","dictionary_changed_word")
+    hit("Varias palabras")
+    check("CANCELACIÓN ACREDITADA","dictionary_late_lookup_started")
+    time.sleep(2)
+    if find("Diccionario:") or find("RESPUESTA TARDÍA"):
+        raise RuntimeError("El panel reapareció tras seleccionar varias palabras")
+    report["checks"]["dictionary_late_response_ignored"]="PASS"
+
 try:
     run()
     report["outcome"]="PASS"

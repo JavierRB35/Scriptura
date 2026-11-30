@@ -122,6 +122,40 @@ jobs:
         run: |
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose app/build/outputs/apk/release/app-release.apk
 
+
+      - name: Verificar continuidad de firma y versión publicada
+        if: github.event_name != 'pull_request' && steps.signing.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/scriptura-previous"
+          gh api "repos/${{ github.repository }}/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+          PREVIOUS_TAG="$(jq -r '[.[] | select(.draft == false) | select(any(.assets[]; .name | endswith(".apk")))] | first | .tag_name // empty' "$RUNNER_TEMP/releases.json")"
+          test -n "$PREVIOUS_TAG"
+          gh release download "$PREVIOUS_TAG" --repo "${{ github.repository }}" --pattern '*.apk' --dir "$RUNNER_TEMP/scriptura-previous"
+          OLD="$(find "$RUNNER_TEMP/scriptura-previous" -name '*.apk' -print -quit)"
+          NEW="app/build/outputs/apk/release/app-release.apk"
+          VERIFY="$ANDROID_HOME/build-tools/34.0.0/apksigner"
+          "$VERIFY" verify --print-certs "$OLD" > "$RUNNER_TEMP/old-signature.txt"
+          "$VERIFY" verify --print-certs "$NEW" > "$RUNNER_TEMP/new-signature.txt"
+          diff <(grep 'Signer #1 certificate SHA-256 digest' "$RUNNER_TEMP/old-signature.txt") <(grep 'Signer #1 certificate SHA-256 digest' "$RUNNER_TEMP/new-signature.txt")
+          AAPT="$ANDROID_HOME/build-tools/34.0.0/aapt"
+          "$AAPT" dump badging "$OLD" > "$RUNNER_TEMP/old-meta.txt"
+          "$AAPT" dump badging "$NEW" > "$RUNNER_TEMP/new-meta.txt"
+          python3 - "$RUNNER_TEMP/old-meta.txt" "$RUNNER_TEMP/new-meta.txt" <<'PY'
+          import re,sys
+          from pathlib import Path
+          old,new=[Path(p).read_text().splitlines()[0] for p in sys.argv[1:]]
+          print("Anterior:",old)
+          print("Nueva:",new)
+          def field(s,key): return re.search(key+r"='([^']+)'",s).group(1)
+          assert field(old,"name")==field(new,"name")=="com.scriptura.app"
+          assert int(field(new,"versionCode"))>int(field(old,"versionCode"))
+          print("MISMA FIRMA, MISMA APLICACIÓN Y VERSIONCODE CRECIENTE")
+          PY
+          cat "$RUNNER_TEMP/new-signature.txt" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Preparar entrega
         if: github.event_name != 'pull_request' && steps.signing.outputs.ready == 'true'
         run: |

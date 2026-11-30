@@ -133,11 +133,11 @@ def run():
     if not find("Fariseos",strict=True):raise RuntimeError("Atrás cerró el lector")
     report["checks"]["dictionary_back_keeps_reader"]="PASS"
 
-    # Cancel through a real tap outside the selected text, then leave the
+    # Cancel through a real tap on the selected TextView, then leave the
     # Activity. Neither operation may leave the dictionary overlay visible.
     long_press()
     check("Diccionario: fariseos","dictionary_reselection")
-    hit("LECTOR DE PRUEBA")
+    hit("Fariseos")
     time.sleep(1)
     if find("Diccionario: fariseos"):
         raise RuntimeError("El panel permanece al cancelar la selección")

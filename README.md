@@ -1,5 +1,13 @@
 # Scriptura · Biblia católica personal
 
+## Diccionario automático · Scriptura 0.9.7
+
+- Una pulsación prolongada sobre una palabra del lector bíblico o de Biblioteca abre un panel inferior no modal con las acepciones de Wikcionario, sin configurar claves de IA. Solo se consulta la palabra seleccionada; se requiere conexión para nuevas entradas y se conserva una caché acotada en memoria.
+- El panel se retira al cancelar o ampliar la selección, pulsar Atrás, navegar o salir. El menú Definir sigue aceptando palabras y expresiones; no cambian las notas, subrayados, glosario bíblico, interpretación ni EPUB privado.
+- Port de BibliotecaAI [PR #176](https://github.com/JavierRB35/Android_EReader/pull/176); adaptación a Activity nativa de Scriptura. Fuente: Wikcionario, CC BY-SA 4.0, con enlace a la revisión consultada.
+- Regresiones permanentes: DictionaryLookupTest (JVM), DictionaryLiveServiceTest (consulta opt-in), qa/test_definitions.py (gesto real, Atrás, copiar, fuentes manuales, renderizado y cancelación de respuesta tardía). La aceptación del EPUB real en dispositivo físico se registra por separado.
+
+
 ## Definir una o varias palabras · Scriptura 0.9.6
 
 - En el lector bíblico y la Biblioteca, **Definir** acepta una palabra o una expresión de varias palabras seleccionadas (por ejemplo, «Reino de Dios»). La consulta manual permite lo mismo.

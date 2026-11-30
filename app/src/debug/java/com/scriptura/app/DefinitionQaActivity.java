@@ -14,6 +14,7 @@ public final class DefinitionQaActivity extends Activity {
     private int dp(float n){return (int)(getResources().getDisplayMetrics().density*n+.5f);}
     @Override public void onCreate(Bundle savedInstanceState){
         super.onCreate(savedInstanceState);
+        if(getIntent().getBooleanExtra("automatic-test",false)){automaticFixture();return;}
         LinearLayout root=new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.rgb(255,252,246));
@@ -59,6 +60,43 @@ public final class DefinitionQaActivity extends Activity {
                 destination.setText("ERROR: "+message);
             }
         });
+    }
+    // Deterministic panel rendering and stale-result race; not part of release.
+    private void automaticFixture(){
+        LinearLayout root=new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(20),dp(45),dp(20),dp(10));
+        setContentView(root);
+        java.util.concurrent.CountDownLatch release=new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicBoolean started=new java.util.concurrent.atomic.AtomicBoolean();
+        AutomaticDictionary dictionary=new AutomaticDictionary(this,word->{
+            if(word.equals("ávido")){
+                started.set(true);
+                long until=android.os.SystemClock.elapsedRealtime()+8000;
+                while(android.os.SystemClock.elapsedRealtime()<until){
+                    try{if(release.await(100,java.util.concurrent.TimeUnit.MILLISECONDS))break;}
+                    catch(InterruptedException ignored){}
+                }
+                return new DictionaryLookup.Entry("RESPUESTA TARDÍA","https://es.wiktionary.org/wiki/%C3%A1vido");
+            }
+            return new DictionaryLookup.Entry("Que tiende a reñir.","https://es.wiktionary.org/wiki/rijoso");
+        });
+        android.widget.Button immediate=new android.widget.Button(this);
+        immediate.setText("Consulta controlada");
+        immediate.setOnClickListener(v->dictionary.update("rijoso"));
+        root.addView(immediate);
+        android.widget.Button slow=new android.widget.Button(this);
+        slow.setText("Consulta lenta");
+        slow.setOnClickListener(v->dictionary.update("ávido"));
+        root.addView(slow);
+        android.widget.Button multi=new android.widget.Button(this);
+        multi.setText("Varias palabras");
+        multi.setOnClickListener(v->{
+            dictionary.update("dos palabras");
+            release.countDown();
+            multi.setText(started.get()?"CANCELACIÓN ACREDITADA":"CANCELACIÓN ANTES DE CONSULTA");
+        });
+        root.addView(multi);
     }
     @Override public void onBackPressed(){
         if(!AutomaticDictionary.dismissActive(this))super.onBackPressed();

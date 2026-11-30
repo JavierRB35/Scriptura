@@ -5,7 +5,7 @@ from pathlib import Path
 report={"checks":{}}
 def adb(*args,check=True,timeout=90):
     p=subprocess.run(["adb",*args],capture_output=True,text=True,timeout=timeout)
-    if check and p.returncode:raise RuntimeError("adb failed: "+p.stderr[-500:])
+    if check and p.returncode:raise RuntimeError("adb failed: "+p.stderr[-2000:])
     return p.stdout
 def dump():
     for _ in range(5):
@@ -144,7 +144,7 @@ def run():
     report["checks"]["dictionary_tap_cancellation"]="PASS"
     long_press()
     check("Diccionario: fariseos","dictionary_before_navigation")
-    adb("shell","am","start","-n","com.scriptura.app/.MainActivity")
+    adb("shell","am","start","-n","com.scriptura.app/.SplashActivity")
     time.sleep(2)
     if find("Diccionario: fariseos"):
         raise RuntimeError("El panel permanece tras salir del lector")

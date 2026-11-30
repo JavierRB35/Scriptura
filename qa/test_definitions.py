@@ -133,6 +133,23 @@ def run():
     if not find("Fariseos",strict=True):raise RuntimeError("Atrás cerró el lector")
     report["checks"]["dictionary_back_keeps_reader"]="PASS"
 
+    # Cancel through a real tap outside the selected text, then leave the
+    # Activity. Neither operation may leave the dictionary overlay visible.
+    long_press()
+    check("Diccionario: fariseos","dictionary_reselection")
+    hit("LECTOR DE PRUEBA")
+    time.sleep(1)
+    if find("Diccionario: fariseos"):
+        raise RuntimeError("El panel permanece al cancelar la selección")
+    report["checks"]["dictionary_tap_cancellation"]="PASS"
+    long_press()
+    check("Diccionario: fariseos","dictionary_before_navigation")
+    adb("shell","am","start","-n","com.scriptura.app/.MainActivity")
+    time.sleep(2)
+    if find("Diccionario: fariseos"):
+        raise RuntimeError("El panel permanece tras salir del lector")
+    report["checks"]["dictionary_navigation_clears_panel"]="PASS"
+
     # Exercise the actual production panel with a controlled asynchronous
     # response; the live HTTP contract is tested separately by JVM.
     adb("shell","am","force-stop","com.scriptura.app")

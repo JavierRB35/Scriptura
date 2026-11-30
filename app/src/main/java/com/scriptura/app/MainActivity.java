@@ -299,6 +299,7 @@ public final class MainActivity extends Activity {
         }
     }
     @Override protected void onPause(){
+        AutomaticDictionary.dismissActive(this);
         flushReadingProgress();
         flushLibraryReadingProgress();
         super.onPause();
@@ -378,6 +379,7 @@ public final class MainActivity extends Activity {
     }
 
     private void render(){
+        AutomaticDictionary.dismissActive(this);
         flushReadingProgress();
         if(!libraryJumpPending)flushLibraryReadingProgress();
         boolean explicitLibraryJump=page==14&&libraryJumpPending;

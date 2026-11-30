@@ -57,7 +57,7 @@ def toolbar_tap(position):
     width,height=map(int,m.groups())
     if not (1050<=width<=1100 and 1850<=height<=1950):
         raise RuntimeError("Geometría de emulador no prevista: "+size)
-    x={"Definir":int(width*.63),"Copy":int(width*.33)}[position]
+    x={"Definir":int(width*.50),"Copy":int(width*.33)}[position]
     y=int(height*.158)
     adb("shell","input","tap",str(x),str(y))
     time.sleep(1)
@@ -74,7 +74,7 @@ def define():
         png=subprocess.run(["adb","exec-out","screencap","-p"],capture_output=True,check=True)
         Path("qa/definitions_screenshot.png").write_bytes(png.stdout)
         # Ya se confirmó visualmente en la captura del QA #5 que aparecen
-        # Copy, Share y Definir sobre el texto seleccionado.
+        # Copy, Definir y Share sobre el texto seleccionado (artefacto 15377262545).
         toolbar_tap("Definir")
     else:
         hit("Definir")

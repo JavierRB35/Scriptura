@@ -126,14 +126,15 @@ jobs:
         if: github.event_name != 'pull_request' && steps.signing.outputs.ready == 'true'
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk "dist/Scriptura-0.9.6-build.${GITHUB_RUN_NUMBER}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "dist/Scriptura-0.9.7-build.${GITHUB_RUN_NUMBER}.apk"
+          (cd dist && sha256sum "Scriptura-0.9.7-build.${GITHUB_RUN_NUMBER}.apk" > "Scriptura-0.9.7-build.${GITHUB_RUN_NUMBER}.apk.sha256")
 
       - name: Guardar APK firmado en artefactos
         if: github.event_name != 'pull_request' && steps.signing.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: Scriptura-APK-firmado-${{ github.run_number }}
-          path: dist/*.apk
+          path: dist/*
           if-no-files-found: error
 
       - name: Publicar versión preliminar descargable
@@ -141,7 +142,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v0.9.6-build.${GITHUB_RUN_NUMBER}" "dist/Scriptura-0.9.6-build.${GITHUB_RUN_NUMBER}.apk" \
-            --title "Scriptura 0.9.6 · compilación ${GITHUB_RUN_NUMBER}" \
-            --notes "Versión preliminar de desarrollo. APK firmado para actualización sobre instalaciones anteriores firmadas con la misma clave." \
+          gh release create "v0.9.7-build.${GITHUB_RUN_NUMBER}" "dist/Scriptura-0.9.7-build.${GITHUB_RUN_NUMBER}.apk" "dist/Scriptura-0.9.7-build.${GITHUB_RUN_NUMBER}.apk.sha256" \
+            --title "Scriptura 0.9.7 · compilación ${GITHUB_RUN_NUMBER}" \
+            --notes "Diccionario automático inferior al seleccionar una palabra en la Biblia o la Biblioteca. Consulta Wikcionario sin IA ni claves; conserva Definir manual y anotaciones. APK firmado para actualizar instalaciones anteriores con la misma clave." \
             --prerelease --target "$GITHUB_SHA"

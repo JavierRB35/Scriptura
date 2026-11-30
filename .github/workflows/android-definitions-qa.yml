@@ -2,6 +2,16 @@ name: Scriptura · E2E selección Definir y enlaces
 on:
   push:
     branches: [fix/definir-enlaces-verificados-0-7-5]
+  pull_request:
+    branches: [main]
+    paths:
+      - 'app/src/main/java/com/scriptura/app/DefinitionUi.java'
+      - 'app/src/main/java/com/scriptura/app/AutomaticDictionary.java'
+      - 'app/src/main/java/com/scriptura/app/DictionaryLookup.java'
+      - 'app/src/main/java/com/scriptura/app/MainActivity.java'
+      - 'app/src/debug/**'
+      - 'qa/test_definitions.py'
+      - '.github/workflows/android-definitions-qa.yml'
   workflow_dispatch:
 
 permissions:
@@ -32,6 +42,17 @@ jobs:
         run: |
           sh ./gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon --max-workers=1
           test -f app/build/outputs/apk/debug/app-debug.apk
+      - name: Consulta real de Wikcionario (cliente de producción)
+        env:
+          SCRIPTURA_LIVE_DICTIONARY: '1'
+        run: sh ./gradlew :app:testDebugUnitTest --tests com.scriptura.app.DictionaryLiveServiceTest --no-daemon --max-workers=1
+      - name: Archivar evidencia de consulta real
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Scriptura-Diccionario-Real
+          path: app/build/test-results/testDebugUnitTest/
+          if-no-files-found: warn
       - name: Liberar espacio del runner
         run: |
           sudo rm -rf /usr/share/dotnet /opt/hostedtoolcache/CodeQL /usr/local/share/powershell "$ANDROID_HOME/ndk"

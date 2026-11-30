@@ -4127,6 +4127,7 @@ public final class MainActivity extends Activity {
      * formulario, el lector regresa a su origen y el atlas despliega sus niveles.
      */
     @Override public void onBackPressed(){
+        if(AutomaticDictionary.dismissActive(this))return;
         if(page==14)flushLibraryReadingProgress();
         if(page==1&&!searchResultsQuery.isEmpty()){
             searchResultsQuery="";

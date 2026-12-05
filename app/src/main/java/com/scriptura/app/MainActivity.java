@@ -112,6 +112,9 @@ public final class MainActivity extends Activity {
     private TextView groqKeyButton, groqFallbackButton, groqFallbackStatus;
     private LinearLayout column,frame,nav;
     private ScrollView readingScroll;
+    private final List<View> concentrationChrome=new ArrayList<>();
+    private boolean concentration=false;
+    private long readerTouchSerial=0;
     private TextView readingBible;
     private BibleStore.Passage readingPassage;
     private boolean readerSelectionActive=false,readerSelectionPreserved=false;
@@ -379,6 +382,9 @@ public final class MainActivity extends Activity {
     }
 
     private void render(){
+        readerTouchSerial++;
+        if(page!=lastRenderedPage || (page!=5&&page!=14))concentration=false;
+        concentrationChrome.clear();
         AutomaticDictionary.dismissActive(this);
         flushReadingProgress();
         if(!libraryJumpPending)flushLibraryReadingProgress();
@@ -424,8 +430,10 @@ public final class MainActivity extends Activity {
         settings.setOnClickListener(v->showSettings());
         head.addView(settings,new LinearLayout.LayoutParams(dp(48),dp(48)));
         frame.addView(head);
+        concentrationChrome.add(head);
         View hairline=new View(this);hairline.setBackgroundColor(OUTLINE);
         frame.addView(hairline,new LinearLayout.LayoutParams(-1,dp(1)));
+        concentrationChrome.add(hairline);
         if(page==0)discoveryTabs();
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);
         readingScroll=scroll;
@@ -441,6 +449,7 @@ public final class MainActivity extends Activity {
             LinearLayout.LayoutParams fixedParams=new LinearLayout.LayoutParams(-1,dp(52));
             fixedParams.setMargins(dp(13),dp(4),dp(13),dp(7));
             frame.addView(readerActions,fixedParams);
+            concentrationChrome.add(readerActions);
 
             TextView placesFixed=text("Lugares citados",14,DARK,true);
             placesFixed.setGravity(Gravity.CENTER);
@@ -510,7 +519,9 @@ public final class MainActivity extends Activity {
                 backStack.clear();searchResultsQuery="";page=dest;render();
             });
         }
-        frame.addView(nav);setContentView(frame);
+        frame.addView(nav);concentrationChrome.add(nav);
+        applyConcentration();
+        setContentView(frame);
         // Transición sutil sólo al cambiar de página; los re-render de la misma
         // pantalla (estado de ánimo, fecha) no deben parpadear.
         if(previousPage!=-1&&previousPage!=page){
@@ -1145,7 +1156,8 @@ public final class MainActivity extends Activity {
         hint(c,"Mantén pulsado el texto para seleccionar un fragmento, subrayar, "
             +"anotar o definir. En la barra fija puedes consultar los lugares "
             +"citados o interpretar con IA la selección; sin selección, "
-            +"la IA interpreta el capítulo.");
+            +"la IA interpreta el capítulo. Toca brevemente el texto sin marca "
+            +"para mostrar u ocultar las barras de lectura.");
         TextView alternative=text("¿No aparece Definir? Escribir término o expresión",13,ACCENT,true);
         alternative.setPadding(dp(1),dp(10),dp(1),dp(10));
         alternative.setOnClickListener(v->askForWord(p));
@@ -1682,6 +1694,87 @@ public final class MainActivity extends Activity {
         if(StudyAnnotations.WEB.equals(item.kind))return "Web";
         return "Nota";
     }
+    // Only the fixed reader chrome is hidden. Keep the existing text, scroll,
+    // chapter arrows and contextual actions mounted; no render() on a tap.
+    private void applyConcentration(){
+        for(View chrome:concentrationChrome)
+            chrome.setVisibility(concentration?View.GONE:View.VISIBLE);
+    }
+    private void toggleConcentration(){
+        if(page!=5&&page!=14)return;
+        concentration=!concentration;
+        applyConcentration();
+    }
+    @Override public boolean dispatchTouchEvent(MotionEvent event){
+        if(event.getActionMasked()==MotionEvent.ACTION_DOWN)readerTouchSerial++;
+        return super.dispatchTouchEvent(event);
+    }
+    private boolean hasReaderSelection(){
+        if(page==5)return readerSelectionActive ||
+            (readingBible!=null&&readingBible.hasSelection());
+        if(page==14)
+            for(TextView view:libraryReadingViews)
+                if(view.hasFocus()&&view.hasSelection())return true;
+        return false;
+    }
+    /** Observe native text gestures; consume only an actual saved annotation tap.
+     * Android confirms a single tap after excluding a double tap. Never replace
+     * the native selection listener or prevent the ScrollView from intercepting.
+     */
+    private void attachReaderTap(TextView textView,java.util.function.IntPredicate openMark){
+        final ReaderTapGesture tap=new ReaderTapGesture(
+            ViewConfiguration.get(this).getScaledTouchSlop(),
+            ViewConfiguration.getLongPressTimeout()/2);
+        final int readerPage=page;
+        final boolean[] pending={false};
+        final long[] serial={-1L};
+        final GestureDetector detector=new GestureDetector(this,
+            new GestureDetector.SimpleOnGestureListener(){
+                @Override public boolean onDown(MotionEvent e){return true;}
+                @Override public boolean onSingleTapConfirmed(MotionEvent e){
+                    boolean allowed=pending[0]&&serial[0]==readerTouchSerial;
+                    pending[0]=false;
+                    if(allowed&&page==readerPage&&textView.isAttachedToWindow()
+                            &&textView.hasWindowFocus()&&!hasReaderSelection())
+                        toggleConcentration();
+                    return false;
+                }
+            });
+        textView.setOnTouchListener((v,event)->{
+            switch(event.getActionMasked()){
+                case MotionEvent.ACTION_DOWN:
+                    pending[0]=false;
+                    serial[0]=readerTouchSerial;
+                    tap.begin(event.getX(),event.getY(),event.getEventTime(),hasReaderSelection());
+                    break;
+                case MotionEvent.ACTION_MOVE:
+                    for(int i=0;i<event.getHistorySize();i++)
+                        tap.move(event.getHistoricalX(i),event.getHistoricalY(i));
+                    tap.move(event.getX(),event.getY());
+                    break;
+                case MotionEvent.ACTION_POINTER_DOWN:
+                case MotionEvent.ACTION_POINTER_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    tap.cancel();pending[0]=false;
+                    break;
+                case MotionEvent.ACTION_UP:
+                    pending[0]=tap.finish(event.getX(),event.getY(),event.getEventTime(),
+                        hasReaderSelection());
+                    if(pending[0]&&openMark.test(textView.getOffsetForPosition(
+                            event.getX(),event.getY()))){
+                        pending[0]=false;
+                        MotionEvent cancel=MotionEvent.obtain(event);
+                        cancel.setAction(MotionEvent.ACTION_CANCEL);
+                        detector.onTouchEvent(cancel);cancel.recycle();
+                        return true;
+                    }
+                    break;
+                default:break;
+            }
+            detector.onTouchEvent(event);
+            return false;
+        });
+    }
     private void applyStudyMarks(TextView bible,BibleStore.Passage passage){
         java.util.List<StudyAnnotations.Item> all=
             studyAnnotations.forChapter(passage.book,passage.chapter);
@@ -1710,19 +1803,7 @@ public final class MainActivity extends Activity {
             visible.add(item);ranges.add(range);
         }
         bible.setText(marked,TextView.BufferType.SPANNABLE);
-        if(visible.isEmpty())return;
-        final float[] initial={0f,0f};
-        final int slop=ViewConfiguration.get(this).getScaledTouchSlop();
-        bible.setOnTouchListener((view,event)->{
-            if(event.getActionMasked()==MotionEvent.ACTION_DOWN){
-                initial[0]=event.getX();initial[1]=event.getY();
-                return false; // Do not interfere with native long-press selection.
-            }
-            if(event.getActionMasked()!=MotionEvent.ACTION_UP)return false;
-            if(event.getEventTime()-event.getDownTime()>ViewConfiguration.getLongPressTimeout()/2
-                ||Math.abs(event.getX()-initial[0])>slop
-                ||Math.abs(event.getY()-initial[1])>slop)return false;
-            int offset=bible.getOffsetForPosition(event.getX(),event.getY());
+        attachReaderTap(bible,offset->{
             java.util.ArrayList<StudyAnnotations.Item> touched=new java.util.ArrayList<>();
             for(int i=0;i<ranges.size();i++)
                 if(offset>=ranges.get(i).start&&offset<ranges.get(i).end)
@@ -2671,7 +2752,8 @@ public final class MainActivity extends Activity {
         readingLibraryText=spoken.toString();
         hint(content,"Mantén pulsado un fragmento para Definir, Anotar, Subrayar o "
             +"Interpretar con IA. Usa ⋯ junto a cada título para guardar, compartir "
-            +"o consultar esa sección individual.");
+            +"o consultar esa sección individual. Toca brevemente el texto sin marca "
+             +"para mostrar u ocultar las barras de lectura.");
         button(column,"Volver al índice de "+work.title,()->go(13),false);
 
         final ScrollView currentScroll=readingScroll;
@@ -2838,19 +2920,7 @@ public final class MainActivity extends Activity {
             ranges.add(new int[]{start,end});
         }
         view.setText(painted,TextView.BufferType.SPANNABLE);
-        if(visible.isEmpty())return;
-        final float[] first={0f,0f};
-        final int slop=ViewConfiguration.get(this).getScaledTouchSlop();
-        view.setOnTouchListener((v,event)->{
-            if(event.getActionMasked()==MotionEvent.ACTION_DOWN){
-                first[0]=event.getX();first[1]=event.getY();return false;
-            }
-            if(event.getActionMasked()!=MotionEvent.ACTION_UP
-                ||event.getEventTime()-event.getDownTime()>
-                    ViewConfiguration.getLongPressTimeout()/2
-                ||Math.abs(event.getX()-first[0])>slop
-                ||Math.abs(event.getY()-first[1])>slop)return false;
-            int where=view.getOffsetForPosition(event.getX(),event.getY());
+        attachReaderTap(view,where->{
             for(int i=0;i<ranges.size();i++){
                 int[] range=ranges.get(i);
                 if(where>=range[0]&&where<range[1]){
@@ -4130,6 +4200,8 @@ public final class MainActivity extends Activity {
      */
     @Override public void onBackPressed(){
         if(AutomaticDictionary.dismissActive(this))return;
+        readerTouchSerial++;
+        if(concentration&&(page==5||page==14)){toggleConcentration();return;}
         if(page==14)flushLibraryReadingProgress();
         if(page==1&&!searchResultsQuery.isEmpty()){
             searchResultsQuery="";

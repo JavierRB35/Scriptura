@@ -89,6 +89,8 @@ jobs:
           path: |
             qa/definitions_report.json
             qa/reader_concentration_report.json
+            qa/reader_concentration_dump.xml
+            qa/reader_concentration_screen.png
             qa/definitions_screenshot.png
             qa/definitions_dump.xml
             qa/definitions_after_tap.xml
